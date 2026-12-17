@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>EDICUT - by Joshua Selman</title>
+<style>
+body{font-family:Arial;background:#111;color:white;text-align:center;padding:15px}
+h1{color:#00ff88;font-size:32px;margin:5px}
+p{color:#aaa}
+video{width:100%;max-width:400px;border-radius:12px;background:black}
+.box{background:#222;padding:15px;border-radius:12px;margin:10px 0;text-align:left}
+label{display:block;margin:8px 0 3px;font-weight:bold}
+input,select{width:100%;padding:10px;border-radius:8px;border:none;font-size:16px}
+button{width:100%;padding:14px;background:#00ff88;color:black;font-weight:bold;font-size:18px;border:none;border-radius:10px;margin-top:10px}
+button:active{transform:scale(0.97)}
+#status{color:#00ff88;margin-top:10px}
+</style>
+</head>
+<body>
+
+<h1>✂️ EDICUT</h1>
+<p>By Joshua Selman - The Inventor</p>
+<p>V1 - Trim + Text + Filter</p>
+
+<input type="file" id="videoInput" accept="video/*">
+<video id="video" controls playsinline></video>
+
+<div class="box">
+<label>1. Start Time (seconds)</label>
+<input type="number" id="startTime" value="0" min="0">
+<label>2. End Time (seconds)</label>
+<input type="number" id="endTime" value="5" min="1">
+<label>3. Text On Video</label>
+<input type="text" id="textOverlay" placeholder="e.g. Subscribe to Edicut">
+<label>4. Filter</label>
+<select id="filter">
+<option value="none">No Filter</option>
+<option value="grayscale(1)">Black & White</option>
+<option value="brightness(1.3) contrast(1.2)">Bright & Fine</option>
+<option value="sepia(0.8)">Old Film</option>
+<option value="saturate(2)">Color Pop</option>
+</select>
+</div>
+
+<button onclick="applyEdit()">APPLY EDIT</button>
+<button onclick="exportVideo()" style="background:white">DOWNLOAD VIDEO</button>
+<div id="status">Upload video to start</div>
+
+<canvas id="canvas" style="display:none"></canvas>
+
+<script>
+let video = document.getElementById('video');
+let canvas = document.getElementById('canvas');
+let ctx = canvas.getContext('2d');
+let stream;
+let recorder;
+let chunks = [];
+
+document.getElementById('videoInput').onchange = function(e){
+  let file = e.target.files[0];
+  video.src = URL.createObjectURL(file);
+  video.onloadedmetadata = function(){
+    document.getElementById('endTime').value = Math.floor(video.duration);
+    document.getElementById('status').innerText = "Video loaded! Duration: " + Math.floor(video.duration) + " sec";
+  }
+}
+
+function applyEdit(){
+  let filter = document.getElementById('filter').value;
+  let start = parseFloat(document.getElementById('startTime').value);
+  video.style.filter = filter;
+  video.currentTime = start;
+  video.play();
+  document.getElementById('status').innerText = "Previewing with filter + text...";
+}
+
+function exportVideo(){
+  let start = parseFloat(document.getElementById('startTime').value);
+  let end = parseFloat(document.getElementById('endTime').value);
+  let filter = document.getElementById('filter').value;
+  let text = document.getElementById('textOverlay').value;
+
+  canvas.width = video.videoWidth;
+  canvas.height = video.videoHeight;
+  video.currentTime = start;
+  video.play();
+  video.style.filter = filter;
+
+  stream = canvas.captureStream(30);
+  recorder = new MediaRecorder(stream, {mimeType:'video/webm'});
+  chunks = [];
+  recorder.ondataavailable = e => chunks.push(e.data);
+  recorder.onstop = () => {
+    let blob = new Blob(chunks, {type:'video/webm'});
+    let a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = 'edicut-video.webm';
+    a.click();
+    document.getElementById('status').innerText = "Downloaded! EDICUT V1 Done ✅";
+  };
+  recorder.start();
+
+  function draw(){
+    if(video.currentTime >= end || video.ended){
+      recorder.stop();
+      video.pause();
+      return;
+    }
+    ctx.filter = filter;
+    ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+    if(text){
+      ctx.filter = 'none';
+      ctx.font = 'bold 40px Arial';
+      ctx.fillStyle = 'white';
+      ctx.strokeStyle = 'black';
+      ctx.lineWidth = 4;
+      ctx.strokeText(text, 20, 60);
+      ctx.fillText(text, 20, 60);
+    }
+    requestAnimationFrame(draw);
+  }
+  draw();
+  document.getElementById('status').innerText = "Exporting... Wait till e finish";
+}
+</script>
+</body>
+</html>
